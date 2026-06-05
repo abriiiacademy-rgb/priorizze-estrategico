@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Priorizze Móveis — Mapa de Concorrentes</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #F4F4F2; color: #1a1a1a; height: 100vh; display: flex; flex-direction: column; }
+
+  /* HEADER */
+  .header { background: #C45822; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+  .header-title { color: #fff; font-size: 15px; font-weight: 600; letter-spacing: 0.02em; }
+  .header-sub { color: #D4A574; font-size: 12px; margin-top: 2px; }
+  .header-badge { background: rgba(255,255,255,0.15); color: #fff; font-size: 11px; padding: 4px 12px; border-radius: 20px; }
+
+  /* LAYOUT */
+  .main { display: flex; flex: 1; overflow: hidden; }
+  .sidebar { width: 340px; flex-shrink: 0; display: flex; flex-direction: column; background: #fff; border-right: 1px solid #e5e7e6; }
+  .map-panel { flex: 1; display: flex; flex-direction: column; }
+  #map { flex: 1; }
+
+  /* FILTERS */
+  .filters { padding: 12px 14px; border-bottom: 1px solid #e5e7e6; display: flex; gap: 6px; flex-wrap: wrap; background: #fafafa; }
+  .filters-label { font-size: 11px; color: #888; width: 100%; margin-bottom: 4px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; }
+  .fb { font-size: 12px; padding: 5px 12px; border: 1px solid #d1d5d3; border-radius: 20px; background: #fff; color: #555; cursor: pointer; transition: all 0.15s; }
+  .fb:hover { border-color: #C45822; color: #C45822; }
+  .fb.active { background: #C45822; color: #fff; border-color: #C45822; }
+
+  /* LIST */
+  .list { overflow-y: auto; flex: 1; padding: 10px; }
+  .card { border: 1px solid #e5e7e6; border-radius: 10px; margin-bottom: 7px; cursor: pointer; padding: 11px 13px; display: flex; align-items: flex-start; gap: 10px; transition: all 0.15s; background: #fff; }
+  .card:hover { border-color: #C45822; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+  .card.sel { border-color: #C45822; border-width: 1.5px; background: rgba(26, 58, 42, 0.05); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; margin-top: 4px; }
+  .d1 { background: #C0392B; } .d2 { background: #D4A574; } .d3 { background: #C45822; }
+  .cn { font-size: 13px; font-weight: 600; line-height: 1.3; color: #1a1a1a; }
+  .cc { font-size: 11px; color: #888; margin-top: 2px; }
+  .cr { font-size: 11px; color: #D4A574; margin-top: 2px; }
+
+  /* DETAIL */
+  .detail-panel { height: 320px; background: #fff; border-top: 1px solid #e5e7e6; overflow-y: auto; padding: 18px 22px; }
+  .detail-empty { display: flex; align-items: center; justify-content: center; height: 100%; color: #aaa; font-size: 13px; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 20px; margin-bottom: 10px; }
+  .b1 { background: #FDECEA; color: #C0392B; } .b2 { background: #FDF5E4; color: #D4A574; } .b3 { background: rgba(26,58,42,0.1); color: #C45822; }
+  .dname { font-size: 18px; font-weight: 700; color: #C45822; margin-bottom: 3px; }
+  .dcity { font-size: 12px; color: #888; margin-bottom: 6px; }
+  .dstars { font-size: 13px; color: #D4A574; margin-bottom: 14px; font-weight: 500; }
+  .detail-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  .dblock { background: #F8F9F8; border-radius: 8px; padding: 11px 13px; }
+  .dlbl { font-size: 10px; font-weight: 600; color: #888; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 5px; }
+  .dtxt { font-size: 12px; line-height: 1.6; color: #333; }
+  .obox { background: rgba(26,58,42,0.07); border-radius: 8px; padding: 11px 13px; margin-bottom: 10px; }
+  .obox .dlbl { color: #C45822; }
+  .obox .dtxt { color: #C45822; }
+  .abox { background: #FDF5E4; border-radius: 8px; padding: 11px 13px; margin-bottom: 12px; }
+  .abox .dlbl { color: #D4A574; }
+  .abox .dtxt { color: #7A5C1E; }
+  .links { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pill { font-size: 12px; padding: 5px 14px; border: 1px solid #d1d5d3; border-radius: 20px; color: #555; text-decoration: none; cursor: pointer; transition: all 0.15s; }
+  .pill:hover { border-color: #C45822; color: #C45822; background: rgba(26,58,42,0.05); }
+  .pill.off { opacity: 0.35; pointer-events: none; }
+
+  /* LEGEND */
+  .map-legend { position: absolute; bottom: 28px; left: 12px; z-index: 1000; background: rgba(255,255,255,0.95); border: 1px solid #e5e7e6; border-radius: 8px; padding: 9px 12px; font-size: 11px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+  .leg-row { display: flex; align-items: center; gap: 7px; color: #555; margin-bottom: 4px; }
+  .leg-row:last-child { margin-bottom: 0; }
+  .leg-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+
+  /* POPUP */
+  .leaflet-popup-content-wrapper { border-radius: 10px !important; box-shadow: 0 4px 20px rgba(0,0,0,0.15) !important; }
+  .leaflet-popup-content { margin: 12px 16px !important; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important; }
+  .popup-name { font-size: 13px; font-weight: 700; color: #C45822; margin-bottom: 3px; }
+  .popup-city { font-size: 11px; color: #888; margin-bottom: 5px; }
+  .popup-stars { font-size: 12px; color: #D4A574; font-weight: 500; margin-bottom: 8px; }
+  .popup-btn { display: inline-block; background: #C45822; color: #fff; font-size: 11px; padding: 5px 12px; border-radius: 20px; cursor: pointer; border: none; font-family: inherit; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <div class="header-title">Priorizze Móveis — Mapeamento de Concorrentes</div>
+    <div class="header-sub">Vale Europeu & Litoral Norte de SC · 11 players analisados · ABRii Academy</div>
+  </div>
+  <div class="header-badge">Análise Estratégica</div>
+</div>
+
+<div class="main">
+  <div class="sidebar">
+    <div class="filters">
+      <div class="filters-label">Filtrar por nível</div>
+      <button class="fb active" onclick="setF('all',this)">Todos (11)</button>
+      <button class="fb" onclick="setF('1',this)">🔴 Direto (6)</button>
+      <button class="fb" onclick="setF('2',this)">🟡 Conceitual (4)</button>
+      <button class="fb" onclick="setF('3',this)">🟢 Indireto (1)</button>
+    </div>
+    <div class="list" id="list"></div>
+  </div>
+
+  <div class="map-panel">
+    <div style="position:relative; flex:1; display:flex; flex-direction:column;">
+      <div id="map" style="flex:1;"></div>
+      <div class="map-legend">
+        <div class="leg-row"><div class="leg-dot" style="background:#C45822;width:11px;height:11px;"></div><strong>Priorizze Móveis (você)</strong></div>
+        <div class="leg-row"><div class="leg-dot" style="background:#C0392B"></div>Concorrência direta</div>
+        <div class="leg-row"><div class="leg-dot" style="background:#D4A574"></div>Concorrência conceitual</div>
+        <div class="leg-row"><div class="leg-dot" style="background:#C45822"></div>Concorrência indireta</div>
+      </div>
+    </div>
+    <div class="detail-panel" id="detail">
+      <div class="detail-empty">Selecione um concorrente na lista ou clique em um pin no mapa</div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+var data = [{"id": 0, "n": 1, "name": "Harz Ambientes Planejados (Italínea)", "city": "Timbó, SC", "rating": 4.8, "reviews": "44", "mix": "Planejados Italínea · Cozinhas · Dormitórios · Closets · Home office", "analise": "Loja exclusiva da bandeira nacional Italínea, a poucos km de Indaial. Boa reputação (4.8), site institucional padronizado da franquia. Comunica catálogo, não autoria.", "just": "Mesmo mix de planejados e mesma microrregião do cliente, com público premium sobreposto — concorrência direta.", "opp": "Vende o catálogo Italínea, não uma tese de experiência/autoria — exatamente o ponto cego que a Priorizze ocupa.", "alert": "Marca nacional com verba e financiamento; segura topo de funil e crédito ao consumidor.", "site": "http://italineaharz.com.br/", "ig": "italineaharz", "lat": -26.8211361, "lng": -49.276911}, {"id": 1, "n": 1, "name": "Cedro Design — Sob Medida", "city": "Timbó, SC", "rating": 4.9, "reviews": "29", "mix": "Móveis sob medida · Cozinhas · Quartos · Home theater · Escritório", "analise": "Marcenaria sob medida no Médio Vale do Itajaí, rating alto (4.9). Comunicação funcional/descritiva, sem narrativa de valor nem assinatura visual.", "just": "Mesma geografia, mesmo mix sob medida e público de gosto refinado — concorrente direto do cliente.", "opp": "Não transforma 'sob medida' em 'arquitetura de marcenaria'; deixa aberto o discurso do porquê do preço.", "alert": "Reputação alta no Vale; pode capturar demanda que ainda decide por orçamento.", "site": "http://www.cedrodesign.com.br/", "ig": "cedro_design", "lat": -26.8332509, "lng": -49.2753113}, {"id": 2, "n": 1, "name": "Villa Interiores", "city": "Blumenau, SC", "rating": 4.8, "reviews": "200", "mix": "Móveis planejados · Decoração · Linha premium para a casa", "analise": "200 avaliações (4.8) — prova social robusta em Blumenau. Discurso de 'elegância, sofisticação e conforto', o mais próximo do tom premium entre os locais.", "just": "Disputa o mesmo cliente de gosto refinado no eixo Blumenau, com mix sobreposto — direto.", "opp": "Afirma sofisticação, mas não prova o porquê (técnica, ferragem, projeto); sem rosto/autoridade pessoal.", "alert": "Reputação consolidada — referência premium local que pode subir de patamar.", "site": "https://www.villainteriores.com.br/", "ig": "villainteriores", "lat": -26.9109903, "lng": -49.0917919}, {"id": 3, "n": 1, "name": "Deseo Interiores (Italínea)", "city": "Blumenau, SC", "rating": 4.5, "reviews": "29", "mix": "Planejados Italínea · Ambientes residenciais", "analise": "Bandeira Italínea em Blumenau. Site sem descrição/posicionamento declarado — comunicação fraca e dependente da marca da franquia.", "just": "Mesmo mix premium de planejados na praça de Blumenau — concorrência direta.", "opp": "Comunicação institucional pobre; altamente vulnerável à narrativa 'catálogo vs autoria'.", "alert": "Topo de funil garantido pela marca Italínea, apesar da diferenciação fraca.", "site": "https://deseointeriores.com.br/", "ig": "deseointeriores.italinea", "lat": -26.9356261, "lng": -49.0628491}, {"id": 4, "n": 1, "name": "Munarium Móveis", "city": "Blumenau, SC", "rating": 4.8, "reviews": "242", "mix": "Móveis planejados · Sob medida residencial", "analise": "242 avaliações (4.8) — das maiores provas sociais do Vale em planejados. Porém site sem mensagem/descrição capturada e sem Instagram: presença digital pobre em conteúdo.", "just": "Marca local forte, mesmo mix e geografia — concorrente direto por reputação.", "opp": "Reputação alta com narrativa de valor inexistente: a Priorizze vence no eixo conteúdo/comunicação.", "alert": "Volume de reviews dá credibilidade imediata que a Priorizze ainda precisa construir.", "site": "http://www.munarimoveis.com.br/", "ig": null, "lat": -26.872642, "lng": -49.089568}, {"id": 5, "n": 1, "name": "Classe Móveis Sob Medida", "city": "Brusque, SC", "rating": 4.9, "reviews": "714", "mix": "Sob medida · Fábrica própria · Cozinhas · Quartos · Salas", "analise": "Líder regional em prova social: 714 avaliações (4.9). Fábrica própria e CTA de orçamento sem compromisso/WhatsApp — máquina de aquisição clara, jogando no meio do funil.", "just": "Mix sob medida sobreposto e forte presença regional; compete pela mesma demanda — direto.", "opp": "Posiciona-se por volume e preço, sem tese de autoria nem estética de luxo: deixa o topo premium afetivo totalmente aberto.", "alert": "Domina prova social e geração de leads — não competir por preço, e sim por categoria.", "site": "https://classemoveis.com/", "ig": "classe_moveis", "lat": -27.0798431, "lng": -48.8962259}, {"id": 6, "n": 2, "name": "Florense — Balneário Camboriú", "city": "Balneário Camboriú, SC", "rating": 4.8, "reviews": "42", "mix": "Mobiliário premium nacional · Design autoral · Ambientes de alto padrão", "analise": "Marca premium nacional de design forte, no litoral de altíssima renda. 4.8 / 42 avaliações. Define o teto estético premium da região — porém corporativa e sem calor afetivo local.", "just": "Mesma faixa premium e mix de ambientes, mas em geografia litorânea e proposta corporativa — conceitual.", "opp": "Luxo frio/corporativo: a Priorizze pode oferecer 'experiência premium afetiva e autoral' como contraste.", "alert": "Marca-âncora do premium; se descer ao Vale, traz reputação nacional consolidada.", "site": "http://www.florense.com.br/", "ig": "florenseofficial", "lat": -26.978176, "lng": -48.6393529}, {"id": 7, "n": 2, "name": "Todeschini — Itapema", "city": "Itapema, SC", "rating": 5.0, "reviews": "46", "mix": "Planejados premium nacionais · Cozinhas · Ambientes integrados", "analise": "Bandeira premium nacional consolidada, rating 5.0 (46) no litoral de alta renda. Padronização de franquia, sem autoria local nem rosto de marca.", "just": "Faixa premium e mix sobrepostos, geografia litorânea distinta — concorrência conceitual.", "opp": "Catálogo nacional padronizado: vulnerável ao argumento 'autoria e experiência vs franquia'.", "alert": "Expansão premium ativa no litoral norte; marca de peso.", "site": "https://itapema.todeschini.com.br/", "ig": "todeschinioficial", "lat": -27.1231808, "lng": -48.6089109}, {"id": 8, "n": 2, "name": "M Italínea Brusque", "city": "Brusque, SC", "rating": 5.0, "reviews": "66", "mix": "Planejados Italínea · Ambientes residenciais premium", "analise": "Loja Italínea em Brusque (renda alta), rating 5.0 / 66. Reforça a presença da rede nacional na região, com a mesma limitação de catálogo.", "just": "Mesma marca/mix premium, outra praça (Brusque) — conceitual em relação a Indaial.", "opp": "Mesmo ponto cego de experiência das demais Italínea: oportunidade de contraste autoral.", "alert": "Densidade Italínea na região cria efeito de marca e topo de funil.", "site": "https://www.italineabrusque.com.br/", "ig": "italinea_brusque", "lat": -27.0998411, "lng": -48.9225805}, {"id": 9, "n": 2, "name": "Finger Móveis Planejados", "city": "Itapema, SC", "rating": 5.0, "reviews": "104", "mix": "Planejados · Marcenaria sob medida · Residencial litoral", "analise": "Marca local consolidada em Itapema, forte prova social (5.0 / 104). Comunicação de planejados padrão, sem tese de experiência.", "just": "Mix de planejados sobreposto, mas geografia litorânea — concorrência conceitual.", "opp": "Modelo replicável e genérico: Priorizze diferencia por narrativa e estética de marca.", "alert": "Captura demanda premium crescente do litoral norte.", "site": "https://fingeritapema.com.br/", "ig": "fingeritapema", "lat": -27.1348403, "lng": -48.6013145}, {"id": 10, "n": 3, "name": "Museu do Marceneiro / Behling", "city": "Pomerode, SC", "rating": 4.7, "reviews": "1235", "mix": "Tábuas e utensílios em madeira · Indústria · Heritage de marcenaria", "analise": "1.235 avaliações (4.7): halo de marca e tradição em madeira de Pomerode. Foco em utensílios/indústria, não em planejados sob medida.", "just": "Captura imaginário de 'marcenaria de qualidade do Vale', mas opera em segmento adjacente — indireto.", "opp": "Reforça a referência cultural de marcenaria fina alemã que a Priorizze pode evocar a seu favor.", "alert": "Não disputa o projeto de ambiente, mas detém forte autoridade cultural regional.", "site": "https://www.behling.ind.br/", "ig": "behling.pomerode", "lat": -26.7342712, "lng": -49.1818388}];
+
+var COLORS = {1:'#C0392B', 2:'#D4A574', 3:'#C45822'};
+var NIVEL_TXT = {1:'🔴 Direto', 2:'🟡 Conceitual', 3:'🟢 Indireto'};
+var BADGE_CLS = {1:'b1', 2:'b2', 3:'b3'};
+var DOT_CLS = {1:'d1', 2:'d2', 3:'d3'};
+var filter = 'all', sel = null;
+var map, markers = [];
+
+function stars(r) {
+  if (r == null) return 'Sem avaliações';
+  var s = '';
+  for (var i = 0; i < 5; i++) s += i < Math.round(r) ? '★' : '☆';
+  return s + ' ' + r.toFixed(1);
+}
+
+function renderList() {
+  var el = document.getElementById('list');
+  el.innerHTML = '';
+  data.forEach(function(c) {
+    if (filter !== 'all' && String(c.n) !== filter) return;
+    var d = document.createElement('div');
+    d.className = 'card' + (sel === c.id ? ' sel' : '');
+    d.innerHTML =
+      '<div class="dot ' + DOT_CLS[c.n] + '"></div>' +
+      '<div style="flex:1">' +
+        '<div class="cn">' + c.name + '</div>' +
+        '<div class="cc">' + c.city + '</div>' +
+        '<div class="cr">' + stars(c.rating) + ' · ' + c.reviews + ' avaliações</div>' +
+      '</div>';
+    d.onclick = function() { pick(c.id); };
+    el.appendChild(d);
+  });
+}
+
+function pick(id) {
+  sel = id;
+  renderList();
+  var c = data.find(function(x) { return x.id === id; });
+  if (!c) return;
+
+  if (map) map.setView([c.lat, c.lng], 12, {animate: true});
+  markers.forEach(function(m) { if (m._cid === id) m.openPopup(); });
+
+  var sh = c.site ? '<a class="pill" href="' + c.site + '" target="_blank">🌐 Site</a>' : '<span class="pill off">Sem site</span>';
+  var ih = c.ig ? '<a class="pill" href="https://instagram.com/' + c.ig + '" target="_blank">📷 Instagram</a>' : '<span class="pill off">Sem Instagram</span>';
+
+  document.getElementById('detail').innerHTML =
+    '<div class="badge ' + BADGE_CLS[c.n] + '">' + NIVEL_TXT[c.n] + '</div>' +
+    '<div class="dname">' + c.name + '</div>' +
+    '<div class="dcity">📍 ' + c.city + '</div>' +
+    '<div class="dstars">' + stars(c.rating) + ' &nbsp;(' + c.reviews + ' avaliações no Google)</div>' +
+    '<div class="detail-grid">' +
+      '<div class="dblock"><div class="dlbl">Mix de produtos</div><div class="dtxt">' + c.mix + '</div></div>' +
+      '<div class="dblock"><div class="dlbl">Análise do posicionamento</div><div class="dtxt">' + c.analise + '</div></div>' +
+      '<div class="dblock"><div class="dlbl">Justificativa da conclusão</div><div class="dtxt">' + c.just + '</div></div>' +
+    '</div>' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">' +
+      '<div class="obox"><div class="dlbl">✅ Oportunidade para o cliente</div><div class="dtxt">' + c.opp + '</div></div>' +
+      '<div class="abox"><div class="dlbl">⚠️ Ponto de atenção</div><div class="dtxt">' + c.alert + '</div></div>' +
+    '</div>' +
+    '<div class="links">' + sh + ih + '</div>';
+}
+
+function setF(f, btn) {
+  filter = f;
+  document.querySelectorAll('.fb').forEach(function(b) { b.classList.remove('active'); });
+  btn.classList.add('active');
+  renderList();
+  markers.forEach(function(m) {
+    var visible = f === 'all' || String(m._n) === f;
+    m.setOpacity(visible ? 1 : 0.15);
+  });
+}
+
+map = L.map('map', { zoomControl: true, scrollWheelZoom: true }).setView([-26.9007841, -49.2295156], 8);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+  maxZoom: 18
+}).addTo(map);
+
+var clienteIcon = L.divIcon({
+  className: '',
+  html: '<div style="width:18px;height:18px;border-radius:50%;background:#C45822;border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.4)"></div>',
+  iconSize: [18, 18], iconAnchor: [9, 9]
+});
+L.marker([-26.9007841, -49.2295156], {icon: clienteIcon}).addTo(map)
+  .bindPopup('<div class="popup-name">Priorizze Móveis</div><div class="popup-city">📍 Indaial, SC</div><div style="font-size:11px;color:#C45822;font-weight:600">Você está aqui</div>')
+  .openPopup();
+
+data.forEach(function(c) {
+  var icon = L.divIcon({
+    className: '',
+    html: '<div style="width:14px;height:14px;border-radius:50%;background:' + COLORS[c.n] + ';border:2px solid white;box-shadow:0 2px 6px rgba(0,0,0,0.35)"></div>',
+    iconSize: [14, 14], iconAnchor: [7, 7]
+  });
+  var m = L.marker([c.lat, c.lng], {icon: icon}).addTo(map);
+  m.bindPopup(
+    '<div class="popup-name">' + c.name + '</div>' +
+    '<div class="popup-city">📍 ' + c.city + '</div>' +
+    '<div class="popup-stars">' + stars(c.rating) + ' (' + c.reviews + ')</div>' +
+    '<button class="popup-btn" onclick="pick(' + c.id + ')">Ver análise completa</button>'
+  );
+  m.on('click', function() { pick(c.id); });
+  m._cid = c.id;
+  m._n = c.n;
+  markers.push(m);
+});
+
+renderList();
+</script>
+</body>
+</html>
